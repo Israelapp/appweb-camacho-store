@@ -37,20 +37,43 @@ def calcular_tanque() -> dict:
         "capacidad": capacidad,
         "disponible": disponible,
         "reservado_pendiente": pendiente,
+        # Agua que se puede comprometer en reservas nuevas sin quedarse corto
+        "libre_para_vender": max(0, round(disponible - pendiente, 1)),
         "porcentaje": round(100 * disponible / capacidad, 1) if capacidad else 0,
         "tanques": tanques,
     }
 
 
 def calcular_litros_disponibles(capacidad: float) -> float:
-    """Litros de agua que quedan realmente en los tanques."""
-    # TODO(human): fórmula real del nivel de agua.
-    # Hoy (igual que el antiguo StockGauge) supone tanques siempre llenos y solo
-    # resta lo pendiente, así que ignora las recargas y lo ya entregado.
-    # Tienes: Recarga (litros, fecha), Reservas (litros, estado, fecha),
-    # _sumar(columna, *filtros) y la capacidad. Devuelve un valor entre 0 y capacidad.
-    pendiente = _sumar(Reservas.litros, Reservas.estado == "pendiente")
-    return max(0, capacidad - pendiente)
+    """Litros de agua que quedan físicamente en los tanques.
+
+    Simula el tanque día a día desde la primera recarga registrada:
+      - cada recarga suma, pero nunca por encima de la capacidad (lo que no cabe se pierde);
+      - cada reserva ENTREGADA resta, pero el nivel nunca baja de 0.
+    El mismo día se aplican primero las recargas y luego las entregas.
+    Las reservas pendientes no cambian el nivel físico (se informan aparte).
+
+    Sin ninguna recarga registrada no hay punto de partida conocido, así que se
+    asumen los tanques llenos (comportamiento anterior al registro de recargas).
+    """
+    recargas = dict(
+        db.session.query(Recarga.fecha, func.sum(Recarga.litros)).group_by(Recarga.fecha).all()
+    )
+    if not recargas:
+        return capacidad
+
+    primera = min(recargas)
+    entregas = dict(
+        db.session.query(Reservas.fecha, func.sum(Reservas.litros))
+        .filter(Reservas.estado == "entregado", Reservas.fecha >= primera)
+        .group_by(Reservas.fecha).all()
+    )
+
+    nivel = 0.0
+    for dia in sorted(set(recargas) | set(entregas)):
+        nivel = min(capacidad, nivel + (recargas.get(dia) or 0))
+        nivel = max(0.0, nivel - (entregas.get(dia) or 0))
+    return round(nivel, 1)
 
 
 def calcular_dashboard() -> dict:

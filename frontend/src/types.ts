@@ -62,24 +62,7 @@ export interface Tanque {
   capacidad: number;
   disponible: number;
   reservado_pendiente: number;
-  porcentaje: number;
-  tanques: { nombre: string; capacidad: number }[];
-}
-
-export interface Dashboard {
-  reservas_hoy: number;
-  litros_hoy: number;
-  ingresos_mes: number;
-  facturado_mes: number;
-  litros_ultimos_7_dias: { fecha: string; litros: number }[];
-  resumen: Resumen;
-  tanque: Tanque;
-}
-
-export interface Tanque {
-  capacidad: number;
-  disponible: number;
-  reservado_pendiente: number;
+  libre_para_vender: number;  // disponible − pendiente
   porcentaje: number;
   tanques: { nombre: string; capacidad: number }[];
 }

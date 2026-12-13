@@ -188,3 +188,43 @@ def test_admin_edita_litros_borra_detalle(admin):
                                             "items": [{"envase": 10, "cantidad": 1}]}).get_json()["id"]
     d = admin.put(f"/api/reservas/{rid}", json={"litros": 19}).get_json()
     assert d["detalle"] is None and d["total"] == 0.80
+
+
+# ---------- Nivel de los tanques ----------
+def _reserva_entregada(admin, litros, fecha):
+    rid = admin.post("/api/reservas", json={"cliente": "Ana", "litros": litros, "fecha": MANANA}).get_json()["id"]
+    admin.put(f"/api/reservas/{rid}", json={"estado": "entregado", "fecha": fecha})
+
+
+def test_tanque_sin_recargas_asume_lleno(admin):
+    t = admin.get("/api/reportes/tanque").get_json()
+    assert t["disponible"] == 12000 and t["porcentaje"] == 100
+
+
+def test_tanque_recarga_menos_entregas(admin):
+    admin.post("/api/recargas", json={"litros": 6000, "fecha": "2026-12-01"})
+    _reserva_entregada(admin, 500, "2026-12-02")
+    _reserva_entregada(admin, 300, "2026-12-03")
+    admin.post("/api/reservas", json={"cliente": "Luis", "litros": 1000, "fecha": MANANA})  # pendiente
+    t = admin.get("/api/reportes/tanque").get_json()
+    assert t["disponible"] == 5200            # lo pendiente no baja el nivel físico
+    assert t["reservado_pendiente"] == 1000
+    assert t["libre_para_vender"] == 4200
+
+
+def test_tanque_no_supera_capacidad_ni_baja_de_cero(admin):
+    admin.post("/api/recargas", json={"litros": 9000, "fecha": "2026-12-01"})
+    admin.post("/api/recargas", json={"litros": 9000, "fecha": "2026-12-02"})   # se desborda: 12.000 máx.
+    assert admin.get("/api/reportes/tanque").get_json()["disponible"] == 12000
+    _reserva_entregada(admin, 5000, "2026-12-03")
+    _reserva_entregada(admin, 5000, "2026-12-03")
+    _reserva_entregada(admin, 5000, "2026-12-04")                               # se vacía: nunca < 0
+    assert admin.get("/api/reportes/tanque").get_json()["disponible"] == 0
+    admin.post("/api/recargas", json={"litros": 3000, "fecha": "2026-12-05"})   # vuelve a llenar desde 0
+    assert admin.get("/api/reportes/tanque").get_json()["disponible"] == 3000
+
+
+def test_tanque_ignora_entregas_anteriores_a_la_primera_recarga(admin):
+    _reserva_entregada(admin, 800, "2026-11-20")
+    admin.post("/api/recargas", json={"litros": 4000, "fecha": "2026-12-01"})
+    assert admin.get("/api/reportes/tanque").get_json()["disponible"] == 4000

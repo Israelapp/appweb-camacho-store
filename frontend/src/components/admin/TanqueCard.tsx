@@ -38,12 +38,16 @@ export function TanqueCard({ tanque }: { tanque?: Tanque }) {
         </div>
         <dl className="grid grid-cols-2 gap-3">
           <div className="rounded-xl bg-slate-50 p-3">
-            <dt className="text-xs text-slate-500">Disponible</dt>
+            <dt className="text-xs text-slate-500">En los tanques</dt>
             <dd className="text-lg font-bold tabular-nums">{formatoLitros(tanque.disponible)}</dd>
           </div>
           <div className="rounded-xl bg-slate-50 p-3">
             <dt className="text-xs text-slate-500">Por entregar</dt>
             <dd className="text-lg font-bold text-amber-700 tabular-nums">{formatoLitros(tanque.reservado_pendiente)}</dd>
+          </div>
+          <div className="col-span-2 flex items-center justify-between rounded-xl bg-brand-50 px-3 py-2">
+            <dt className="text-xs font-medium text-brand-800">Libre para nuevas reservas</dt>
+            <dd className="text-sm font-bold text-brand tabular-nums">{formatoLitros(tanque.libre_para_vender)}</dd>
           </div>
           <div className="col-span-2 flex flex-wrap gap-1.5 pt-1">
             {tanque.tanques.map((t) => (
