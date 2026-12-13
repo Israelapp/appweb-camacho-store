@@ -1,7 +1,39 @@
 @import "tailwindcss";
 
 @theme {
+  --font-sans: var(--font-jakarta), ui-sans-serif, system-ui, sans-serif;
 
+  /* Marca: azul agua Camacho (#006194) */
+  --color-brand-50: #eef7fc;
+  --color-brand-100: #d5ebf7;
+  --color-brand-200: #a9d6ef;
+  --color-brand-300: #6fb8e1;
+  --color-brand-400: #2f93cb;
+  --color-brand-500: #0b78b2;
   --color-brand: #006194;
+  --color-brand-600: #006194;
   --color-brand-dark: #004d75;
+  --color-brand-700: #004d75;
+  --color-brand-800: #063f5f;
+  --color-brand-900: #0a2f45;
+
+  --shadow-card: 0 1px 2px rgb(15 23 42 / 0.04), 0 1px 3px rgb(15 23 42 / 0.06);
+  --shadow-pop: 0 10px 30px -10px rgb(15 23 42 / 0.25);
+
+  --animate-entrada: entrada 0.25s ease-out both;
+  @keyframes entrada {
+    from { opacity: 0; transform: translateY(6px); }
+    to { opacity: 1; transform: none; }
+  }
+}
+
+@layer base {
+  html { -webkit-tap-highlight-color: transparent; }
+  body { @apply bg-slate-50 text-slate-900 antialiased; }
+  :focus-visible { @apply outline-2 outline-offset-2 outline-brand-500; }
+  input[type="number"]::-webkit-inner-spin-button { opacity: 0.4; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
 }

@@ -1,5 +1,8 @@
 from extensions import db
 
+# Única fuente de verdad para los estados (el frontend usa los mismos).
+ESTADOS_RESERVA = ("pendiente", "entregado", "cancelado")
+
 
 class Reservas(db.Model):
     id = db.Column(db.Integer, primary_key=True)
@@ -11,10 +14,10 @@ class Reservas(db.Model):
 
     def to_dict(self):
         return {
-            'id': self.id,
-            'cliente': self.cliente,
-            'litros': self.litros,
-            'estado': self.estado,
-            'total': self.total,
-            'fecha': self.fecha.strftime('%Y-%m-%d') if self.fecha else None,
+            "id": self.id,
+            "cliente": self.cliente,
+            "litros": self.litros,
+            "estado": self.estado,
+            "total": self.total,
+            "fecha": self.fecha.isoformat() if self.fecha else None,
         }

@@ -1,15 +1,26 @@
-// src/app/layout.tsx
+import type { Metadata, Viewport } from "next";
+import { Plus_Jakarta_Sans } from "next/font/google";
+import { ToastProvider } from "../components/ui/Toast";
 import "./globals.css";
 
-export default function RootLayout({
-  children,
-}: {
-  children: React.ReactNode;
-}) {
+const jakarta = Plus_Jakarta_Sans({
+  subsets: ["latin"],
+  variable: "--font-jakarta",
+  display: "swap",
+});
+
+export const metadata: Metadata = {
+  title: { default: "Camacho Store · Agua purificada", template: "%s · Camacho Store" },
+  description: "Reserva tu recarga de agua purificada y reporta tus pagos en línea.",
+};
+
+export const viewport: Viewport = { themeColor: "#006194" };
+
+export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="es">
-      <body className="bg-gray-50 text-gray-900 antialiased">
-        {children}
+    <html lang="es" className={jakarta.variable}>
+      <body className="font-sans">
+        <ToastProvider>{children}</ToastProvider>
       </body>
     </html>
   );

@@ -1,73 +1,42 @@
-from flask import Blueprint, jsonify, request
+from flask import Blueprint, jsonify
+
 from extensions import db
-from models.Producto import Producto
+from models import Producto
+from schemas import ProductoIn, ProductoUpdate, campos_enviados
+from services.auth import require_admin
+from services.crud import aplicar, json_body, obtener_o_404
+
+productos_bp = Blueprint("productos", __name__)
 
 
-productos_bp = Blueprint('productos', __name__)
-
-@productos_bp.route("/api/inventario", methods=["GET"])
-def obtener_inventario():
-    productos_bd = Producto.query.all()
-    lista =[]
-    for producto in productos_bd:
-        lista.append(producto.to_dict())
-    return jsonify(lista)
+@productos_bp.get("/api/inventario")
+@require_admin
+def listar_productos():
+    return jsonify([p.to_dict() for p in Producto.query.order_by(Producto.nombre).all()])
 
 
-@productos_bp.route("/api/inventario", methods =['Post'])
+@productos_bp.post("/api/inventario")
+@require_admin
 def crear_producto():
-    datos = request.get_json()
-
-
-    if not datos or "nombre" not in datos:
-        return jsonify ({"error": "El nombre es obligatorio"}), 400
-
-
-    nuevo = Producto (
-        nombre=datos['nombre'],
-        cantidad=datos.get('cantidad', 0),
-        precio=datos.get('precio', 0.0),
-        
-    )
-
-    db.session.add(nuevo)
+    producto = Producto(**ProductoIn.model_validate(json_body()).model_dump())
+    db.session.add(producto)
     db.session.commit()
-    return jsonify(nuevo.to_dict()), 201
-
-@productos_bp.route("/api/inventario/<int:producto_id>", methods=["PUT"])
-
-def obtener_uno(producto_id):
-    producto = Producto.query.get(producto_id)
-
-   
-
-    if not producto:
-        return jsonify({"error": "Producto no encontrado"}), 404
-
-    datos = request.get_json()
+    return jsonify(producto.to_dict()), 201
 
 
-    if "nombre" in datos:
-        producto.nombre = datos["nombre"]
-
-    if "cantidad" in datos:
-        producto.cantidad = datos["cantidad"]
-
-    if "precio" in datos:
-        producto.precio = datos["precio"]
-
+@productos_bp.put("/api/inventario/<int:producto_id>")
+@require_admin
+def actualizar_producto(producto_id):
+    producto = obtener_o_404(Producto, producto_id, "Producto")
+    aplicar(producto, campos_enviados(ProductoUpdate.model_validate(json_body())))
     db.session.commit()
-    return jsonify(producto.to_dict()), 200
+    return jsonify(producto.to_dict())
 
-@productos_bp.route("/api/inventario/<int:producto_id>", methods =["DELETE"])
 
+@productos_bp.delete("/api/inventario/<int:producto_id>")
+@require_admin
 def eliminar_producto(producto_id):
-    producto = Producto.query.get (producto_id)
-
-    if not producto:
-        return jsonify({"error": "Producto no encontrado"}), 404
-    
-
+    producto = obtener_o_404(Producto, producto_id, "Producto")
     db.session.delete(producto)
     db.session.commit()
-    return jsonify ({"Eliminado": "Producto Eliminado"})
+    return jsonify({"ok": True})

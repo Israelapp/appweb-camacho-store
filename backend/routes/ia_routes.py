@@ -1,18 +1,14 @@
-import os
 import time
 
-from flask import Blueprint, request, jsonify
-from google import genai
+from flask import Blueprint, current_app, jsonify, request
 from google.genai import types
 from google.genai.errors import APIError
 import pydantic
 
-ai_bp = Blueprint('ai', __name__)
-api_key = os.environ.get("GEMINI_API_KEY")
-if not api_key:
-    raise ValueError("Falta la variable de entorno GEMINI_API_KEY")
+from services.auth import require_admin
+from services.gemini import cliente_gemini
 
-client = genai.Client(api_key=api_key)
+ai_bp = Blueprint('ai', __name__)
 
 
 class SEOMetadata(pydantic.BaseModel):
@@ -34,6 +30,7 @@ class ProductCardResponse(pydantic.BaseModel):
 
 
 @ai_bp.route('/generate-product', methods=['POST'])
+@require_admin
 def generate_product():
     data = request.get_json() or {}
     name = data.get('name')
@@ -48,6 +45,7 @@ def generate_product():
         f"Nombre: {name}, Categoría: {category}, Características: {key_features}"
     )
 
+    client = cliente_gemini()
     max_retries = 3
     for attempt in range(max_retries):
         try:
@@ -64,8 +62,8 @@ def generate_product():
             if e.code == 503 and attempt < max_retries - 1:
                 time.sleep(2)
                 continue
-            print(f"Error de Gemini: {e}")
+            current_app.logger.warning("Error de Gemini: %s", e)
             return jsonify({'error': 'Error al generar la ficha. Inténtalo de nuevo.'}), 500
         except Exception as e:
-            print(f"Error inesperado: {e}")
+            current_app.logger.exception("Error inesperado: %s", e)
             return jsonify({'error': 'Error interno del servidor.'}), 500

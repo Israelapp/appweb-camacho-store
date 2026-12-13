@@ -1,214 +1,97 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useState } from "react";
+import { CalendarClock, ClipboardList, Droplets, ShieldCheck, Smartphone, Wallet } from "lucide-react";
 import PagoForm from "../components/pagos/PagoForm";
+import PublicAssistant from "../components/PublicAssistant";
 import QrDescarga from "../components/QrDescarga";
-import PublicAssistant from "../components/PublicAssistant"; // 🤖 Asistente de productos y precios
+import { ReservaForm } from "../components/publico/ReservaForm";
+import { Card } from "../components/ui";
 import { obtenerTasaBCV } from "../lib/Bcv.Services";
+import { api } from "../lib/api";
+import { cn } from "../lib/cn";
+import { formatoDecimal, formatoUSD } from "../lib/formato";
+import type { Precios } from "../types";
+
+const VENTAJAS = [
+  { Icono: ShieldCheck, titulo: "Agua purificada", texto: "Proceso de purificación certificado en cada recarga." },
+  { Icono: CalendarClock, titulo: "Entrega programada", texto: "Elige el día y nosotros nos encargamos." },
+  { Icono: Smartphone, titulo: "Paga como prefieras", texto: "Pago móvil, transferencia, efectivo o Zelle." },
+];
 
 export default function HomePage() {
-  const [opcionActiva, setOpcionActiva] = useState<"reserva" | "pago">("reserva");
+  const [opcion, setOpcion] = useState<"reserva" | "pago">("reserva");
+  const [tasaBCV, setTasaBCV] = useState(0);
+  const [precios, setPrecios] = useState<Precios | null>(null);
 
-  // Estados para Reserva
-  const [clienteReserva, setClienteReserva] = useState("");
-  const [litros, setLitros] = useState<number | string>(0);
-  const [fechaReserva, setFechaReserva] = useState(
-    new Date().toISOString().split("T")[0]
-  );
-  const [cargandoReserva, setCargandoReserva] = useState(false);
-  const [mensajeReserva, setMensajeReserva] = useState(false);
-
-  // Estado para la tasa oficial del BCV
-  const [tasaBCV, setTasaBCV] = useState<number>(0);
-
-  // 💧 REGLA DE PRECIOS: $0.80 USD por cada botellón de 19 Litros ($0.0421 USD / Litro)
-  const PRECIO_POR_LITRO = 0.80 / 19; 
-  const totalEstimadoUSD = (Number(litros) || 0) * PRECIO_POR_LITRO;
-  const totalEstimadoVES = tasaBCV > 0 ? totalEstimadoUSD * tasaBCV : 0;
-
-  // Cargar tasa del BCV al montar la página
   useEffect(() => {
-    async function cargarTasa() {
-      const tasa = await obtenerTasaBCV();
-      setTasaBCV(tasa);
-    }
-    cargarTasa();
+    obtenerTasaBCV().then(setTasaBCV);
+    api<Precios>("/precios").then(setPrecios).catch(() => setPrecios(null));
   }, []);
 
-  async function handleReservaSubmit(e: React.FormEvent) {
-    e.preventDefault();
-    if (!clienteReserva.trim() || Number(litros) <= 0) {
-      alert("Por favor, ingresa el nombre del cliente y una cantidad de litros mayor a 0.");
-      return;
-    }
-
-    setCargandoReserva(true);
-    setMensajeReserva(false);
-
-    try {
-      // URL dinámica para producción (Render) o desarrollo local
-      const API_URL = process.env.NEXT_PUBLIC_API_URL || "https://api.camacho-store.com";
-
-      const response = await fetch(`${API_URL}/api/reservas`, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({
-          cliente: clienteReserva,
-          litros: Number(litros),
-          total: totalEstimadoUSD,
-          fecha: fechaReserva,
-        }),
-      });
-
-      if (!response.ok) {
-        throw new Error("Error al registrar la reserva en el servidor.");
-      }
-
-      setMensajeReserva(true);
-      setClienteReserva("");
-      setLitros(0);
-    } catch (error) {
-      console.error("Error de conexión:", error);
-      alert("Error de conexión al guardar la reserva.");
-    } finally {
-      setCargandoReserva(false);
-    }
-  }
-
   return (
-    <div className="min-h-screen flex flex-col items-center justify-center p-4 bg-gray-50 relative">
-      <div className="w-full max-w-md bg-white p-6 rounded-2xl shadow-sm border border-gray-100 flex flex-col gap-5">
-        
-        {/* Encabezado */}
-        <div className="text-center">
-          <h1 className="text-2xl font-bold text-brand">Camacho Store</h1>
-          <p className="text-sm text-gray-500">Recarga de agua purificada</p>
+    <div className="min-h-dvh bg-slate-50">
+      {/* Cabecera con degradado de marca */}
+      <header className="relative overflow-hidden bg-gradient-to-br from-brand-800 via-brand to-brand-500 pb-28 text-white">
+        <div className="pointer-events-none absolute -right-20 -top-20 size-80 rounded-full bg-cyan-300/20 blur-3xl" />
+        <div className="pointer-events-none absolute -bottom-32 -left-16 size-96 rounded-full bg-brand-300/20 blur-3xl" />
+        <nav className="relative mx-auto flex max-w-5xl items-center justify-between px-5 py-5">
+          <span className="flex items-center gap-2.5 font-bold">
+            <span className="grid size-9 place-items-center rounded-xl bg-white/15 ring-1 ring-white/25 backdrop-blur"><Droplets className="size-5" /></span>
+            Camacho Store
+          </span>
+          {tasaBCV > 0 && (
+            <span className="rounded-full bg-white/10 px-3 py-1 text-xs font-medium ring-1 ring-white/20 backdrop-blur">
+              BCV {formatoDecimal(tasaBCV)} Bs/$
+            </span>
+          )}
+        </nav>
+        <div className="relative mx-auto max-w-5xl px-5 pt-8 sm:pt-12">
+          <h1 className="max-w-xl text-3xl font-bold leading-tight tracking-tight sm:text-5xl">
+            Agua purificada, lista cuando la necesitas.
+          </h1>
+          <p className="mt-4 max-w-lg text-base text-brand-100 sm:text-lg">
+            Reserva tus botellones en segundos y reporta tu pago sin salir de casa.
+            {precios && <> Botellón de {precios.litros_por_botellon} L a solo <strong className="text-white">{formatoUSD(precios.precio_botellon_usd)}</strong>.</>}
+          </p>
         </div>
+      </header>
 
-        {/* Selector de Pestañas (2 opciones: Reserva y Pago) */}
-        <div className="grid grid-cols-2 gap-1 p-1 bg-gray-100 rounded-xl">
-          <button
-            type="button"
-            onClick={() => setOpcionActiva("reserva")}
-            className={`py-2 text-xs font-bold rounded-lg transition-all ${
-              opcionActiva === "reserva"
-                ? "bg-white text-brand shadow-sm"
-                : "text-gray-500 hover:text-gray-700"
-            }`}
-          >
-            📋 Reserva
-          </button>
-          <button
-            type="button"
-            onClick={() => setOpcionActiva("pago")}
-            className={`py-2 text-xs font-bold rounded-lg transition-all ${
-              opcionActiva === "pago"
-                ? "bg-white text-brand shadow-sm"
-                : "text-gray-500 hover:text-gray-700"
-            }`}
-          >
-            💳 Pago
-          </button>
-        </div>
-
-        {/* Formulario de Reserva */}
-        {opcionActiva === "reserva" && (
-          <form onSubmit={handleReservaSubmit} className="flex flex-col gap-3">
-            {mensajeReserva && (
-              <div className="p-3 bg-green-50 text-green-800 border border-green-200 rounded-lg text-sm text-center font-medium">
-                ¡Reserva creada con éxito!
-              </div>
-            )}
-
-            <div>
-              <label className="block text-xs font-semibold text-gray-500 mb-1 uppercase">
-                Cliente
-              </label>
-              <input
-                type="text"
-                value={clienteReserva}
-                onChange={(e) => setClienteReserva(e.target.value)}
-                placeholder="Nombre del cliente"
-                required
-                className="border border-gray-300 p-2.5 rounded-lg w-full text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
-              />
-            </div>
-
-            <div>
-              <label className="block text-xs font-semibold text-gray-500 mb-1 uppercase">
-                Cantidad de Litros
-              </label>
-              <input
-                type="number"
-                min="0"
-                value={litros}
-                onChange={(e) => setLitros(e.target.value)}
-                placeholder="Ej. 19"
-                required
-                className="border border-gray-300 p-2.5 rounded-lg w-full text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-blue-500"
-              />
-            </div>
-
-            <div>
-              <label className="block text-xs font-semibold text-gray-500 mb-1 uppercase">
-                Fecha de entrega / Reserva
-              </label>
-              <input
-                type="date"
-                value={fechaReserva}
-                onChange={(e) => setFechaReserva(e.target.value)}
-                required
-                className="border border-gray-300 p-2.5 rounded-lg w-full text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
-              />
-            </div>
-
-            {/* Total estimado en USD y Bolívares */}
-            <div className="flex justify-between items-center p-3 bg-gray-50 rounded-lg border border-gray-100 my-1">
-              <div>
-                <span className="text-xs font-bold text-gray-500 block">Total estimado:</span>
-                {tasaBCV > 0 && (
-                  <span className="text-[10px] font-medium text-gray-400">
-                    BCV: {tasaBCV.toFixed(2)} Bs/$
-                  </span>
-                )}
-              </div>
-              <div className="text-right">
-                <span className="text-lg font-black text-brand block">
-                  ${totalEstimadoUSD.toFixed(2)} USD
-                </span>
-                {tasaBCV > 0 && (
-                  <span className="text-xs font-bold text-emerald-600 block">
-                    Bs. {totalEstimadoVES.toFixed(2)}
-                  </span>
-                )}
-              </div>
-            </div>
-
-            <button
-              type="submit"
-              disabled={cargandoReserva}
-              className="bg-brand text-white p-3 rounded-lg font-bold hover:bg-brand-dark transition-colors disabled:opacity-50 mt-1"
-            >
-              {cargandoReserva ? "Guardando..." : "Crear Reserva"}
-            </button>
-          </form>
-        )}
-
-        {/* Formulario de Pago */}
-        {opcionActiva === "pago" && (
-          <div>
-            <PagoForm />
+      <main className="relative mx-auto -mt-20 grid max-w-5xl gap-6 px-5 pb-16 lg:grid-cols-[minmax(0,28rem)_1fr]">
+        <Card className="p-5 shadow-pop sm:p-6">
+          <div role="tablist" aria-label="¿Qué quieres hacer?" className="mb-6 grid grid-cols-2 gap-1 rounded-xl bg-slate-100 p-1">
+            {([["reserva", "Reservar", ClipboardList], ["pago", "Reportar pago", Wallet]] as const).map(([id, etiqueta, Icono]) => (
+              <button key={id} role="tab" aria-selected={opcion === id} onClick={() => setOpcion(id)}
+                      className={cn("flex items-center justify-center gap-2 rounded-lg py-2.5 text-sm font-semibold transition",
+                        opcion === id ? "bg-white text-brand shadow-sm" : "text-slate-500 hover:text-slate-700")}>
+                <Icono className="size-4" /> {etiqueta}
+              </button>
+            ))}
           </div>
-        )}
+          {opcion === "reserva" ? <ReservaForm precios={precios} tasaBCV={tasaBCV} /> : <PagoForm />}
+        </Card>
 
-        {/* Componente QrDescarga */}
-        <QrDescarga />
+        <div className="flex flex-col gap-6 lg:pt-24">
+          <ul className="grid gap-3 sm:grid-cols-3 lg:grid-cols-1">
+            {VENTAJAS.map(({ Icono, titulo, texto }) => (
+              <li key={titulo} className="flex gap-4 rounded-2xl bg-white p-4 ring-1 ring-slate-200/70">
+                <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-brand-50 text-brand"><Icono className="size-5" /></span>
+                <div>
+                  <p className="text-sm font-semibold text-slate-900">{titulo}</p>
+                  <p className="text-xs text-slate-500">{texto}</p>
+                </div>
+              </li>
+            ))}
+          </ul>
+          <QrDescarga />
+        </div>
+      </main>
 
-      </div>
+      <footer className="border-t border-slate-200 pb-24 pt-6 text-center text-xs text-slate-400 sm:pb-6">
+        © {new Date().getFullYear()} Camacho Store · <Link href="/admin" className="hover:text-slate-600">Acceso administrador</Link>
+      </footer>
 
-      {/* 💬 Widget flotante del Asistente Público de Gemini */}
       <PublicAssistant />
     </div>
   );

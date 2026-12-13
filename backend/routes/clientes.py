@@ -1,71 +1,42 @@
-from flask import Blueprint,jsonify, request
+from flask import Blueprint, jsonify
+
 from extensions import db
-from models.Clientes import Clientes 
+from models import Clientes
+from schemas import ClienteIn, ClienteUpdate, campos_enviados
+from services.auth import require_admin
+from services.crud import aplicar, json_body, obtener_o_404
 
-clientes_bp = Blueprint ('clientes', __name__)
-
-@clientes_bp.route ("/api/clientes", methods = ["GET"])
-def todo_clientes ():
-    cliente_bd = Clientes.query.all()
-    lista=[]
-    for cliente in cliente_bd:
-            lista.append(cliente.to_dict())
-    return jsonify(lista)
-
-@clientes_bp.route("/api/clientes", methods =["POST"])
-def crear_nuevo ():
-    datos = request.get_json()
+clientes_bp = Blueprint("clientes", __name__)
 
 
-    if not datos or "nombre" not in datos:
-        return jsonify ({"error": "El nombre es obligatorio"}), 400
-      
-      
-    nuevo_cliente = Clientes (
-            nombre=datos['nombre'],
-            telefono=datos.get('telefono'), 
-            direccion=datos.get('direccion'),
-            
-        
-        )
-    
-    db.session.add(nuevo_cliente)
+@clientes_bp.get("/api/clientes")
+@require_admin
+def listar_clientes():
+    return jsonify([c.to_dict() for c in Clientes.query.order_by(Clientes.nombre).all()])
+
+
+@clientes_bp.post("/api/clientes")
+@require_admin
+def crear_cliente():
+    cliente = Clientes(**ClienteIn.model_validate(json_body()).model_dump())
+    db.session.add(cliente)
     db.session.commit()
-    return jsonify(nuevo_cliente.to_dict()), 201
+    return jsonify(cliente.to_dict()), 201
 
-@clientes_bp.route("/api/clientes/<int:cliente_id>", methods = ["PUT"])
-def obtener_cliente (cliente_id):
-    cliente = Clientes.query.get(cliente_id)
 
-    if not cliente:
-        return jsonify({"error": "Producto no encontrado"}), 404
-   
-    datos = request.get_json()
-   
-   
-    if "nombre" in datos:
-         cliente.nombre = datos["nombre"]
-   
-    if "telefono" in datos:
-           cliente.telefono = datos["telefono"]
-   
-    if "direccion" in datos:
-        cliente.direccion = datos["direccion"]
-
-    
+@clientes_bp.put("/api/clientes/<int:cliente_id>")
+@require_admin
+def actualizar_cliente(cliente_id):
+    cliente = obtener_o_404(Clientes, cliente_id, "Cliente")
+    aplicar(cliente, campos_enviados(ClienteUpdate.model_validate(json_body())))
     db.session.commit()
-    return jsonify(cliente.to_dict()), 200
+    return jsonify(cliente.to_dict())
 
-@clientes_bp.route ("/api/clientes/<int:cliente_id>", methods =["DELETE"])
-def delete_cliente (cliente_id):
-    cliente = Clientes.query.get(cliente_id)
 
-    if not cliente:
-        return jsonify({"error": "Cliente no encontrado"}), 404
-    
-
-        
+@clientes_bp.delete("/api/clientes/<int:cliente_id>")
+@require_admin
+def eliminar_cliente(cliente_id):
+    cliente = obtener_o_404(Clientes, cliente_id, "Cliente")
     db.session.delete(cliente)
     db.session.commit()
-    return jsonify ({"Eliminado": "Cliente Eliminado"})
-    
+    return jsonify({"ok": True})

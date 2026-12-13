@@ -29,6 +29,8 @@ Lo construí después de completar el bootcamp de Desarrollo Full Stack en 4Geek
 - SQLAlchemy (ORM)
 - ReportLab (generación de PDF)
 - Flask-CORS
+- Pydantic (validación) + PyJWT (sesión)
+- PostgreSQL en producción (SQLite en local)
 
 **Infraestructura**
 - Backend desplegado en Render (Gunicorn)
@@ -43,8 +45,13 @@ El backend está organizado con Flask Blueprints en lugar de un único `app.py`,
 backend/
 ├── app.py              # crea la app, registra los blueprints
 ├── extensions.py       # instancia compartida de SQLAlchemy
-├── models/              # Producto, Reserva, Cliente, Pago
-└── routes/              # productos, reservas, clientes, pagos, reportes, reportes_pdf
+├── config.py            # configuración desde variables de entorno
+├── schemas.py           # validación con Pydantic
+├── models/              # Producto, Reservas, Clientes, Pagos, Recarga
+├── routes/              # endpoints por dominio (Blueprints)
+├── services/            # auth, precios, reportes, rate limiting, Gemini
+├── migrations/          # Alembic
+└── tests/               # pytest
 ```
 
 El frontend sigue la misma filosofía, organizado por dominio en vez de por tipo de archivo:
@@ -52,20 +59,14 @@ El frontend sigue la misma filosofía, organizado por dominio en vez de por tipo
 ```
 frontend/src/
 ├── app/
-│   ├── page.tsx          # Dashboard
-│   ├── reservas/
-│   ├── inventario/
-│   ├── clientes/
-│   ├── pago/
-│   └── reportes/
-└── components/
-    ├── Sidebar.tsx
-    ├── StatCard.tsx / StockGauge.tsx / OrdenRow.tsx
-    ├── reservas/   (Card + Form)
-    ├── inventario/ (Card + Form)
-    ├── clientes/   (Card + Form)
-    ├── pagos/      (Card + Form)
-    └── reportes/   (DescargarPdfBoton)
+│   ├── page.tsx              # Tienda pública: reservar y reportar pago
+│   └── admin/                # Resumen, reservas, pagos, recargas, reportes, login
+├── components/
+│   ├── ui/                   # Sistema de diseño: Button, Card, Field, Modal, Toast, Tabla...
+│   ├── admin/                # AdminShell, TanqueCard, LitrosChart, formularios
+│   └── publico/              # ReservaForm
+├── hooks/useApi.ts           # Carga + polling solo con la pestaña visible
+└── lib/                      # api.ts (cliente único), formato.ts
 ```
 
 ## Demo en vivo
@@ -81,8 +82,19 @@ frontend/src/
 cd backend
 python -m venv venv
 venv\Scripts\activate      # Windows
-pip install -r requirements.txt
+pip install -r requirements-dev.txt
+copy .env.example .env     # y rellena las variables
+python generar_hash.py     # pega el resultado en ADMIN_PASSWORD_HASH
 python app.py
+pytest                     # tests de la API
+```
+
+**Migraciones (Alembic):** al arrancar, la app aplica sola las migraciones pendientes.
+Cuando cambies un modelo, genera la migración y súbela con el código:
+
+```bash
+set FLASK_APP=app.py
+flask db migrate -m "describe el cambio"   # revisa el archivo creado en migrations/versions
 ```
 
 ### Frontend
@@ -90,23 +102,38 @@ python app.py
 ```bash
 cd frontend
 npm install
-```
-
-Crea un archivo `.env.local` en `frontend/`:
-
-```
-NEXT_PUBLIC_API_URL=http://127.0.0.1:5000
-```
-
-```bash
+copy .env.example .env.local   # BACKEND_URL=http://127.0.0.1:5000
 npm run dev
 ```
 
+El navegador solo habla con Next.js: `next.config.ts` reenvía `/api/*` al backend Flask.
+Así la cookie de sesión del administrador es de primera parte y no hace falta exponer la URL de la API.
+
+## Despliegue
+
+**Render (backend)** — variables de entorno:
+
+| Variable | Valor |
+|---|---|
+| `APP_ENV` | `production` |
+| `SECRET_KEY` | `python -c "import secrets; print(secrets.token_urlsafe(48))"` |
+| `ADMIN_PASSWORD_HASH` | salida de `python generar_hash.py` |
+| `DATABASE_URL` | URL de PostgreSQL (Neon, Supabase o Render Postgres) |
+| `GEMINI_API_KEY`, `TWILIO_*` | igual que antes |
+
+**Vercel (frontend)** — `BACKEND_URL` = URL pública del backend en Render (se lee al hacer el build).
+
+## Seguridad
+
+- Login de administrador verificado en el backend (hash de contraseña + JWT en cookie `httpOnly`, `SameSite=Lax`), con límite de intentos.
+- Todas las rutas de gestión exigen sesión (`@require_admin`); solo son públicas crear reserva, reportar pago, precios, tasa BCV y el asistente.
+- Datos validados con Pydantic; el total de cada reserva lo calcula el servidor.
+
 ## Próximos pasos
 
-- [ ] Migrar de SQLite a PostgreSQL (Supabase) para persistencia real de datos en producción
-- [ ] Validaciones de datos (frontend y backend) para evitar cantidades o montos negativos
-- [ ] Autenticación para acceso multiusuario
+- [x] Migraciones de base de datos (Flask-Migrate / Alembic)
+- [x] Panel de administración por secciones, sistema de diseño y PDF con tablas
+- [ ] Agentes de IA con herramientas para el panel de usuario y de administrador
 
 ## Autor
 

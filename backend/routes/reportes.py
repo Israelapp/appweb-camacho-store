@@ -1,36 +1,24 @@
 from flask import Blueprint, jsonify
-from models.Clientes import Clientes
-from models.Reservas import Reservas
-from models.Pagos import Pagos
-from models.Producto import Producto
+
+from services.auth import require_admin
+from services.reportes import calcular_dashboard, calcular_resumen, calcular_tanque
+
+reportes_bp = Blueprint("reportes", __name__)
 
 
-reportes_bp = Blueprint('reportes', __name__)
-
-@reportes_bp.route("/api/reportes/resumen", methods=["GET"])
+@reportes_bp.get("/api/reportes/resumen")
+@require_admin
 def resumen():
-    total_clientes = len(Clientes.query.all())
+    return jsonify(calcular_resumen())
 
-    reservas = Reservas.query.all()
-    pendientes = 0
-    confirmadas = 0
-    for reserva in reservas:
-        if reserva.estado == "pendiente":
-            pendientes = pendientes + 1
-        if reserva.estado == "confirmada":
-            confirmadas = confirmadas + 1
 
-    pagos = Pagos.query.all()
-    total_ingresos = sum(pago.monto for pago in pagos)   
+@reportes_bp.get("/api/reportes/dashboard")
+@require_admin
+def dashboard():
+    return jsonify(calcular_dashboard())
 
-    cantidades = Producto.query.all()
-    total_stock = sum(cantidad.cantidad for cantidad in cantidades)    
 
-    return jsonify({
-        
-        "total_clientes": total_clientes,
-        "reservas_pendientes": pendientes,
-        "reservas_confirmadas": confirmadas,
-        "total_ingresos": total_ingresos,
-        "total_stock": total_stock,
-})
+@reportes_bp.get("/api/reportes/tanque")
+@require_admin
+def tanque():
+    return jsonify(calcular_tanque())

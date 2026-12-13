@@ -1,161 +1,83 @@
 "use client";
 
-import { useState, useEffect } from "react";
-import { useRouter } from "next/navigation";
+import { useState } from "react";
+import { CircleCheck, Send } from "lucide-react";
+import { Button, Field, Input, Select } from "@/src/components/ui";
+import { api, hoyLocal, mensajeDeError } from "@/src/lib/api";
+import { formatoUSD } from "@/src/lib/formato";
+import type { Pago } from "@/src/types";
 
-interface PagoFormProps {
-  clienteInicial?: string;
-  montoInicial?: number | string;
-  metodoInicial?: string;
-  onExito?: () => void;
-}
+const METODOS = ["Pago móvil", "Transferencia", "Efectivo (USD)", "Efectivo (Bs)", "Zelle", "Otro"];
 
-export default function PagoForm({
-  clienteInicial = "",
-  montoInicial = "",
-  metodoInicial = "",
-  onExito,
-}: PagoFormProps) {
-  const router = useRouter();
-
-  // Fecha de hoy por defecto en formato YYYY-MM-DD
-  const hoy = new Date().toISOString().split("T")[0];
-
-  const [cliente, setCliente] = useState(clienteInicial);
-  const [monto, setMonto] = useState<string | number>(montoInicial);
-  const [metodo, setMetodo] = useState(metodoInicial);
-  const [fecha, setFecha] = useState(hoy);
+/** Formulario de pago. En la web pública el cliente reporta su pago; en el panel lo registra el admin. */
+export default function PagoForm({ onExito, textoBoton = "Reportar pago" }: {
+  onExito?: (pago: Pago) => void; textoBoton?: string;
+}) {
+  const [cliente, setCliente] = useState("");
+  const [monto, setMonto] = useState("");
+  const [metodo, setMetodo] = useState(METODOS[0]);
+  const [fecha, setFecha] = useState(hoyLocal);
   const [cargando, setCargando] = useState(false);
-  const [mensajeExito, setMensajeExito] = useState(false);
+  const [error, setError] = useState("");
+  const [registrado, setRegistrado] = useState<Pago | null>(null);
 
-  // URL base de la API (Producción en Render o desarrollo local)
-  const API_URL = process.env.NEXT_PUBLIC_API_URL || "https://api.camacho-store.com";
-
-  // Sincroniza si cambian las props desde el componente padre
-  useEffect(() => {
-    if (clienteInicial) setCliente(clienteInicial);
-    if (montoInicial) setMonto(montoInicial);
-    if (metodoInicial) setMetodo(metodoInicial);
-  }, [clienteInicial, montoInicial, metodoInicial]);
-
-  async function handleSubmit(e: React.FormEvent) {
+  async function enviar(e: React.FormEvent) {
     e.preventDefault();
-    if (!cliente.trim() || !monto) return;
-
     setCargando(true);
-    setMensajeExito(false);
-
+    setError("");
     try {
-      // Petición hacia el backend de Flask en Render (con el prefijo /api/)
-      const response = await fetch(`${API_URL}/api/pagos`, {
+      const pago = await api<Pago>("/pagos", {
         method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({
-          cliente,
-          monto: Number(monto) || 0,
-          metodo,
-          fecha,
-        }),
+        json: { cliente, monto: Number(monto), metodo, fecha },
       });
-
-      if (!response.ok) {
-        throw new Error("No se pudo procesar el pago en el servidor.");
-      }
-
-      setMensajeExito(true);
+      setRegistrado(pago);
       setCliente("");
       setMonto("");
-      setMetodo("");
-      setFecha(hoy);
-
-      router.refresh();
-
-      // Ejecuta callback si existe (ej. cambiar pantalla o reiniciar formulario)
-      if (onExito) {
-        onExito();
-      }
-    } catch (error) {
-      console.error("Error de conexión:", error);
-      alert("Error de conexión con el servidor.");
+      onExito?.(pago);
+    } catch (err) {
+      setError(mensajeDeError(err));
     } finally {
       setCargando(false);
     }
   }
 
-  return (
-    <form onSubmit={handleSubmit} className="flex flex-col gap-3 p-4 bg-white rounded-xl shadow-sm border border-gray-100">
-      {mensajeExito && (
-        <div className="p-3 bg-green-50 text-green-800 border border-green-200 rounded-lg text-sm text-center font-medium">
-          ¡Pago registrado exitosamente!
+  if (registrado && !onExito) {
+    return (
+      <div className="flex flex-col items-center gap-3 py-6 text-center animate-entrada">
+        <CircleCheck className="size-12 text-emerald-500" />
+        <div>
+          <p className="font-bold text-slate-900">¡Pago reportado!</p>
+          <p className="text-sm text-slate-500">
+            {formatoUSD(registrado.monto)} vía {registrado.metodo}. Lo verificaremos en breve.
+          </p>
         </div>
-      )}
-
-      <div>
-        <label className="block text-xs font-semibold text-gray-500 mb-1 uppercase">
-          Nombre del Cliente
-        </label>
-        <input
-          type="text"
-          value={cliente}
-          onChange={(e) => setCliente(e.target.value)}
-          placeholder="Ej. Juan Pérez"
-          required
-          className="border border-gray-200 p-2.5 rounded-lg w-full focus:outline-none focus:ring-2 focus:ring-blue-500 text-sm"
-        />
+        <Button variante="secundario" onClick={() => setRegistrado(null)}>Reportar otro pago</Button>
       </div>
+    );
+  }
 
-      <div>
-        <label className="block text-xs font-semibold text-gray-500 mb-1 uppercase">
-          Monto ($)
-        </label>
-        <input
-          type="number"
-          step="0.01"
-          min="0"
-          value={monto}
-          onChange={(e) => setMonto(e.target.value)}
-          placeholder="0.00"
-          required
-          className="border border-gray-200 p-2.5 rounded-lg w-full focus:outline-none focus:ring-2 focus:ring-blue-500 text-sm font-semibold"
-        />
+  return (
+    <form onSubmit={enviar} className="flex flex-col gap-4">
+      <Field label="Nombre del cliente">
+        {(id) => <Input id={id} value={cliente} onChange={(e) => setCliente(e.target.value)} placeholder="Ej. María Pérez" required maxLength={80} autoComplete="name" />}
+      </Field>
+      <div className="grid grid-cols-2 gap-3">
+        <Field label="Monto (USD)">
+          {(id) => <Input id={id} type="number" inputMode="decimal" step="0.01" min="0.01" value={monto} onChange={(e) => setMonto(e.target.value)} placeholder="0,00" required />}
+        </Field>
+        <Field label="Fecha">
+          {(id) => <Input id={id} type="date" value={fecha} onChange={(e) => setFecha(e.target.value)} required />}
+        </Field>
       </div>
-
-      <div>
-        <label className="block text-xs font-semibold text-gray-500 mb-1 uppercase">
-          Método de Pago
-        </label>
-        <input
-          type="text"
-          value={metodo}
-          onChange={(e) => setMetodo(e.target.value)}
-          placeholder="Efectivo, Pago Móvil, Transferencia..."
-          required
-          className="border border-gray-200 p-2.5 rounded-lg w-full focus:outline-none focus:ring-2 focus:ring-blue-500 text-sm"
-        />
-      </div>
-
-      <div>
-        <label className="block text-xs font-semibold text-gray-500 mb-1 uppercase">
-          Fecha de Registro
-        </label>
-        <input
-          type="date"
-          value={fecha}
-          onChange={(e) => setFecha(e.target.value)}
-          required
-          className="border border-gray-200 p-2.5 rounded-lg w-full focus:outline-none focus:ring-2 focus:ring-blue-500 text-sm"
-        />
-      </div>
-
-      <button
-        type="submit"
-        disabled={cargando}
-        className="bg-brand text-white p-3 rounded-lg font-bold hover:bg-brand-dark transition-colors disabled:opacity-50 mt-2"
-      >
-        {cargando ? "Procesando Pago..." : "Realizar Pago"}
-      </button>
+      <Field label="Método de pago">
+        {(id) => (
+          <Select id={id} value={metodo} onChange={(e) => setMetodo(e.target.value)}>
+            {METODOS.map((m) => <option key={m}>{m}</option>)}
+          </Select>
+        )}
+      </Field>
+      {error && <p role="alert" className="rounded-xl bg-rose-50 px-3 py-2 text-sm text-rose-700">{error}</p>}
+      <Button type="submit" tamano="lg" cargando={cargando} icono={<Send className="size-4" />}>{textoBoton}</Button>
     </form>
   );
 }

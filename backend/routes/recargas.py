@@ -1,55 +1,27 @@
-from flask import Blueprint, jsonify, request
+from flask import Blueprint, jsonify
+
 from extensions import db
-from datetime import datetime
+from models import Recarga
+from schemas import RecargaIn
+from services.auth import require_admin
+from services.crud import json_body
 
-recargas_bp = Blueprint('recargas_bp', __name__)
+recargas_bp = Blueprint("recargas", __name__)
 
-class Recarga(db.Model):
-    __tablename__ = 'recargas'
-    id = db.Column(db.Integer, primary_key=True)
-    litros = db.Column(db.Float, nullable=False)
-    fecha = db.Column(db.String(50), nullable=False)
-    notas = db.Column(db.String(255), nullable=True)
-    created_at = db.Column(db.DateTime, default=datetime.utcnow)
+# Antes la ruta era '/recargas' y el frontend llamaba a '/api/recargas' -> 404 siempre.
 
-    def to_dict(self):
-        return {
-            "id": self.id,
-            "litros": self.litros,
-            "fecha": self.fecha,
-            "notas": self.notas,
-            "created_at": self.created_at.isoformat() if self.created_at else None
-        }
 
-@recargas_bp.route('/recargas', methods=['GET'])
-def get_recargas():
-    try:
-        recargas = Recarga.query.order_by(Recarga.created_at.desc()).all()
-        return jsonify([r.to_dict() for r in recargas]), 200
-    except Exception as e:
-        return jsonify({"error": str(e)}), 500
+@recargas_bp.get("/api/recargas")
+@require_admin
+def listar_recargas():
+    recargas = Recarga.query.order_by(Recarga.fecha.desc(), Recarga.id.desc()).all()
+    return jsonify([r.to_dict() for r in recargas])
 
-@recargas_bp.route('/recargas', methods=['POST'])
-def add_recarga():
-    try:
-        data = request.get_json()
-        litros = data.get('litros')
-        fecha = data.get('fecha')
-        notas = data.get('notas', '')
 
-        if litros is None or not fecha:
-            return jsonify({"error": "Faltan datos obligatorios (litros o fecha)"}), 400
-
-        nueva_recarga = Recarga(
-            litros=float(litros),
-            fecha=fecha,
-            notas=notas
-        )
-        
-        db.session.add(nueva_recarga)
-        db.session.commit()
-
-        return jsonify({"mensaje": "Recarga registrada con éxito"}), 201
-    except Exception as e:
-        db.session.rollback()
-        return jsonify({"error": str(e)}), 500
+@recargas_bp.post("/api/recargas")
+@require_admin
+def registrar_recarga():
+    recarga = Recarga(**RecargaIn.model_validate(json_body()).model_dump())
+    db.session.add(recarga)
+    db.session.commit()
+    return jsonify(recarga.to_dict()), 201

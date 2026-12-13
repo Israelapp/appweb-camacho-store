@@ -1,71 +1,44 @@
-from flask import Blueprint, jsonify, request
+from flask import Blueprint, jsonify
+
 from extensions import db
-from models.Pagos import Pagos
+from models import Pagos
+from schemas import PagoIn, PagoUpdate, campos_enviados
+from services.auth import require_admin
+from services.crud import aplicar, json_body, obtener_o_404
 
-pagos_bp = Blueprint ('pagos', __name__)
-
-@pagos_bp.route ("/api/pagos", methods =['GET'])
-def obtener_pago():
-    pago_bd= Pagos.query.all()
-    lista = []
-    for pago in pago_bd:
-        lista.append(pago.to_dict())
-    return jsonify (lista)
+pagos_bp = Blueprint("pagos", __name__)
 
 
-@pagos_bp.route ("/api/pagos", methods=['POST'])
-def realizar_pago():
-    datos = request.get_json()
+@pagos_bp.get("/api/pagos")
+@require_admin
+def listar_pagos():
+    pagos = Pagos.query.order_by(Pagos.id.desc()).all()
+    return jsonify([p.to_dict() for p in pagos])
 
-    if not datos or "cliente" not in datos:
-        return jsonify ({"error": "Debe incluir los datos correctos"}), 400
 
-    if not datos or 'monto' not in datos:
-        return jsonify ({"error": "El monto es obligatorio"}), 400
-
-    nuevo = Pagos (
-        cliente=datos ['cliente'],
-        monto= datos.get ('monto',0 ),
-        metodo= datos.get ('metodo', ""),
-
-    )
-
-    db.session.add (nuevo)
-    db.session.commit ()
-    return jsonify (nuevo.to_dict()),201 
-
-@pagos_bp.route("/api/pagos/<int:pago_id>", methods = ["PUT"])
-def actualizar_pago(pago_id):
-    pago = Pagos.query.get(pago_id)
-
-    if not pago:
-        return jsonify ({"error": "Pago no encontrado"}), 404
-
-    datos = request.get_json()
-
-    if "cliente" in datos:
-        pago.cliente = datos["cliente"]
-
-    if "monto" in datos:
-        pago.monto = datos["monto"]
-
-    if "metodo" in datos:
-        pago.metodo = datos ["metodo"]
-
-    if "fecha" in datos:
-        pago.fecha = datos ["fecha"]
-
+@pagos_bp.post("/api/pagos")
+def registrar_pago():
+    """Público: el cliente reporta su pago desde la página principal."""
+    datos = PagoIn.model_validate(json_body())
+    pago = Pagos(**datos.model_dump())
+    db.session.add(pago)
     db.session.commit()
-    return jsonify(pago.to_dict()),200
-
-@pagos_bp.route ("/api/pagos/<int:pago_id>", methods = ["DELETE"])
-def delete_pago(pago_id):
-    pago = Pagos.query.get(pago_id)
+    return jsonify(pago.to_dict()), 201
 
 
-    if not pago:
-        return jsonify ({"error": "Pago no encontrado"}), 404
+@pagos_bp.put("/api/pagos/<int:pago_id>")
+@require_admin
+def actualizar_pago(pago_id):
+    pago = obtener_o_404(Pagos, pago_id, "Pago")
+    aplicar(pago, campos_enviados(PagoUpdate.model_validate(json_body())))
+    db.session.commit()
+    return jsonify(pago.to_dict())
 
+
+@pagos_bp.delete("/api/pagos/<int:pago_id>")
+@require_admin
+def eliminar_pago(pago_id):
+    pago = obtener_o_404(Pagos, pago_id, "Pago")
     db.session.delete(pago)
     db.session.commit()
-    return jsonify({"Eliminando": "Pago Eliminado"})
+    return jsonify({"ok": True})

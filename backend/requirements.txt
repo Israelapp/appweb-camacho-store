@@ -7,6 +7,8 @@ gunicorn==23.0.0
 requests
 beautifulsoup4
 google-genai
-pydantic
+pydantic>=2.7
 twilio
-flask-cors
+PyJWT>=2.8
+psycopg[binary]>=3.2
+Flask-Migrate>=4.0

@@ -1,10 +1,31 @@
-// --- Tus tipos existentes ---
+// Tipos compartidos: deben coincidir con los to_dict() del backend.
+
+export type EstadoReserva = "pendiente" | "entregado" | "cancelado";
+export const ESTADOS_RESERVA: EstadoReserva[] = ["pendiente", "entregado", "cancelado"];
+
 export interface Reserva {
   id: number;
   cliente: string;
-  litros: number; 
-  estado: string;
+  litros: number;
+  total: number | null;
+  estado: EstadoReserva;
   fecha: string | null;
+}
+
+export interface Pago {
+  id: number;
+  cliente: string;
+  monto: number;
+  metodo: string;
+  fecha: string | null;
+}
+
+export interface Recarga {
+  id: number;
+  litros: number;
+  fecha: string;
+  notas: string | null;
+  created_at: string | null;
 }
 
 export interface Producto {
@@ -21,24 +42,58 @@ export interface Cliente {
   direccion: string;
 }
 
-export interface Pago {
-  id: number;
-  cliente: string;
-  monto: number;
-  metodo: string;
-  fecha: string | null;
-}
-
 export interface Resumen {
   total_clientes: number;
   reservas_pendientes: number;
-  reservas_confirmadas: number;
+  reservas_entregadas: number;
+  reservas_canceladas: number;
   total_ingresos: number;
   total_stock: number;
 }
 
-// --- Nuevos tipos para la IA (Generador de Fichas) ---
+export interface Tanque {
+  capacidad: number;
+  disponible: number;
+  reservado_pendiente: number;
+  porcentaje: number;
+  tanques: { nombre: string; capacidad: number }[];
+}
 
+export interface Dashboard {
+  reservas_hoy: number;
+  litros_hoy: number;
+  ingresos_mes: number;
+  facturado_mes: number;
+  litros_ultimos_7_dias: { fecha: string; litros: number }[];
+  resumen: Resumen;
+  tanque: Tanque;
+}
+
+export interface Tanque {
+  capacidad: number;
+  disponible: number;
+  reservado_pendiente: number;
+  porcentaje: number;
+  tanques: { nombre: string; capacidad: number }[];
+}
+
+export interface Dashboard {
+  reservas_hoy: number;
+  litros_hoy: number;
+  ingresos_mes: number;
+  facturado_mes: number;
+  litros_ultimos_7_dias: { fecha: string; litros: number }[];
+  resumen: Resumen;
+  tanque: Tanque;
+}
+
+export interface Precios {
+  precio_botellon_usd: number;
+  litros_por_botellon: number;
+  precio_por_litro_usd: number;
+}
+
+// --- Generador de fichas con IA ---
 export interface SEOMetadata {
   meta_title: string;
   meta_description: string;
@@ -61,12 +116,4 @@ export interface GenerarProductoPayload {
   name: string;
   category: string;
   key_features: string;
-}
-
-// types.ts (añadiendo la interfaz para la tasa)
-export interface TasaBCV {
-  fuente: string;
-  moneda: string;
-  tasa: number;
-  fecha_actualizacion: string;
 }

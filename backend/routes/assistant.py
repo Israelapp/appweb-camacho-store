@@ -1,41 +1,43 @@
-from flask import Blueprint, request, jsonify
-import os
-from google import genai
+from flask import Blueprint, current_app, jsonify
 
-assistant_bp = Blueprint('assistant', __name__)
+from services.crud import json_body
+from services.gemini import cliente_gemini, es_sobrecarga
+from services.limitador import ip_cliente, permitir
 
-client = genai.Client(api_key=os.environ.get("GEMINI_API_KEY"))
+assistant_bp = Blueprint("assistant", __name__)
 
-@assistant_bp.route('/api/assistant/chat', methods=['POST'])
+MAX_CARACTERES = 1000
+
+INSTRUCCIONES = (
+    'Eres el asistente virtual oficial de "Camacho Store", un negocio dedicado a la recarga '
+    "y venta de agua purificada. Ayuda a los clientes con información sobre precios, recargas, "
+    "métodos de pago y reservas de forma amable, clara y comercial. Responde solo sobre el negocio."
+)
+
+
+@assistant_bp.post("/api/assistant/chat")
 def assistant_chat():
-    data = request.get_json()
-    user_message = data.get('message', '')
-    
-    if not user_message:
-        return jsonify({"error": "Mensaje requerido"}), 400
+    if not permitir(f"chat:{ip_cliente()}", maximo=20, ventana_seg=60):
+        return jsonify({"error": "Has enviado muchos mensajes. Espera un minuto."}), 429
 
+    mensaje = str(json_body().get("message", "")).strip()
+    if not mensaje:
+        return jsonify({"error": "Mensaje requerido"}), 400
+    if len(mensaje) > MAX_CARACTERES:
+        return jsonify({"error": f"Máximo {MAX_CARACTERES} caracteres"}), 400
+
+    cliente = cliente_gemini()
     try:
-        prompt = f"""
-        Eres el asistente virtual oficial de "Camacho Store", un negocio dedicado a la recarga y venta de agua purificada. 
-        Tu objetivo es ayudar a los clientes con información sobre precios, recargas, métodos de pago y reservas de forma amable, clara y comercial.
-        
-        Pregunta del cliente: {user_message}
-        """
-        
-        response = client.models.generate_content(
-            model='gemini-3.8-flash',
-            contents=prompt,
+        # Instrucciones del sistema separadas del texto del usuario (más difícil de manipular).
+        respuesta = cliente.models.generate_content(
+            model=current_app.config["GEMINI_MODEL"],
+            contents=mensaje,
+            config={"system_instruction": INSTRUCCIONES},
         )
-        
-        return jsonify({"reply": response.text}), 200
+        return jsonify({"reply": respuesta.text})
     except Exception as e:
-        error_str = str(e)
-        print(f"Error en el asistente virtual: {error_str}")
-        
-        # Si Google reporta alta demanda (503), devolvemos un mensaje claro al usuario
-        if "503" in error_str or "UNAVAILABLE" in error_str or "high demand" in error_str:
-            return jsonify({
-                "reply": "¡Hola! Nuestros servidores de asistencia están experimentando alta demanda en este momento. Por favor, intenta enviar tu mensaje de nuevo en unos segundos."
-            }), 200
-            
-        return jsonify({"error": error_str}), 500
+        current_app.logger.warning("Error en el asistente: %s", e)
+        if es_sobrecarga(e):
+            return jsonify({"reply": "Nuestro asistente tiene mucha demanda ahora mismo. "
+                                     "Inténtalo de nuevo en unos segundos."})
+        return jsonify({"error": "El asistente no está disponible en este momento"}), 502

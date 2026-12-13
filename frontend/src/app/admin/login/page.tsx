@@ -1,7 +1,11 @@
 "use client";
 
+import Link from "next/link";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { ArrowLeft, Droplets, Lock } from "lucide-react";
+import { Button, Field, Input } from "@/src/components/ui";
+import { api, mensajeDeError } from "@/src/lib/api";
 
 export default function AdminLoginPage() {
   const router = useRouter();
@@ -9,65 +13,53 @@ export default function AdminLoginPage() {
   const [error, setError] = useState("");
   const [cargando, setCargando] = useState(false);
 
-  async function handleLogin(e: React.FormEvent) {
+  async function entrar(e: React.FormEvent) {
     e.preventDefault();
     setError("");
     setCargando(true);
-
-    // PIN o Contraseña válida (Usa la variable de entorno o "1234" por defecto)
-    const CLAVE_CORRECTA = process.env.NEXT_PUBLIC_ADMIN_PIN || "1234";
-
-    if (password === CLAVE_CORRECTA) {
-      // Guardar cookie de sesión para el Admin (expira en 1 día)
-      document.cookie = `admin_token=autenticado; path=/; max-age=86400; SameSite=Lax`;
-
-      // Redirigir al panel de administración
+    try {
+      // El backend verifica la contraseña (hash) y responde con una cookie httpOnly firmada.
+      await api("/auth/login", { method: "POST", json: { password } });
       router.push("/admin");
       router.refresh();
-    } else {
-      setError("Contraseña / PIN incorrecto");
+    } catch (err) {
+      setError(mensajeDeError(err));
+      setPassword("");
+      setCargando(false);
     }
-
-    setCargando(false);
   }
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-gray-100 p-4">
-      <div className="w-full max-w-md bg-white p-6 rounded-2xl shadow-md border border-gray-100">
-        <div className="text-center mb-6">
-          <h1 className="text-2xl font-bold text-gray-800">Camacho Store</h1>
-          <p className="text-sm text-gray-500 mt-1">Acceso de Administrador</p>
+    <div className="grid min-h-dvh lg:grid-cols-2">
+      <div className="relative hidden overflow-hidden bg-gradient-to-br from-brand-900 via-brand-700 to-brand-500 p-12 text-white lg:flex lg:flex-col lg:justify-between">
+        <div className="pointer-events-none absolute -right-24 top-1/3 size-96 rounded-full bg-cyan-300/20 blur-3xl" />
+        <span className="flex items-center gap-2.5 font-bold"><Droplets className="size-6" /> Camacho Store</span>
+        <div className="relative">
+          <p className="text-3xl font-bold leading-snug">Gestiona reservas, pagos y tanques desde un solo lugar.</p>
+          <p className="mt-3 text-brand-100">Panel de administración</p>
         </div>
+      </div>
 
-        {error && (
-          <div className="mb-4 p-3 bg-red-50 border border-red-200 text-red-700 text-sm rounded-lg text-center font-medium">
-            {error}
-          </div>
-        )}
+      <div className="flex items-center justify-center p-6">
+        <div className="w-full max-w-sm">
+          <Link href="/" className="mb-10 inline-flex items-center gap-1.5 text-sm text-slate-500 hover:text-slate-800">
+            <ArrowLeft className="size-4" /> Volver a la tienda
+          </Link>
+          <span className="mb-5 grid size-12 place-items-center rounded-2xl bg-brand-50 text-brand"><Lock className="size-6" /></span>
+          <h1 className="text-2xl font-bold tracking-tight">Acceso de administrador</h1>
+          <p className="mt-1 text-sm text-slate-500">Introduce tu contraseña para continuar.</p>
 
-        <form onSubmit={handleLogin} className="flex flex-col gap-4">
-          <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">
-              Contraseña / PIN
-            </label>
-            <input
-              type="password"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              placeholder="••••••••"
-              required
-              className="w-full border p-3 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 text-gray-800"
-            />
-          </div>
-
-          <button
-            type="submit"
-            disabled={cargando}
-            className="w-full bg-blue-600 text-white p-3 rounded-lg font-bold hover:bg-blue-700 transition-colors disabled:opacity-50 mt-2"
-          >
-            {cargando ? "Verificando..." : "Ingresar al Panel"}
-          </button>
-        </form>
+          <form onSubmit={entrar} className="mt-8 flex flex-col gap-4">
+            <Field label="Contraseña">
+              {(id) => (
+                <Input id={id} type="password" value={password} onChange={(e) => setPassword(e.target.value)}
+                       required autoFocus autoComplete="current-password" placeholder="••••••••••" />
+              )}
+            </Field>
+            {error && <p role="alert" className="rounded-xl bg-rose-50 px-3 py-2 text-sm text-rose-700">{error}</p>}
+            <Button type="submit" tamano="lg" cargando={cargando}>Entrar al panel</Button>
+          </form>
+        </div>
       </div>
     </div>
   );
