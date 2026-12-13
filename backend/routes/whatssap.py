@@ -6,7 +6,7 @@ from twilio.rest import Client
 logger = logging.getLogger(__name__)
 
 
-def enviar_alerta_whatsapp(cliente, litros, total, fecha):
+def enviar_alerta_whatsapp(cliente, litros, total, fecha, detalle=None):
     """Avisa al negocio por WhatsApp de una reserva nueva. Nunca lanza excepciones."""
     account_sid = os.environ.get("TWILIO_ACCOUNT_SID")
     auth_token = os.environ.get("TWILIO_AUTH_TOKEN")
@@ -22,7 +22,9 @@ def enviar_alerta_whatsapp(cliente, litros, total, fecha):
         mensaje = (
             f"💧 *¡Nueva Reserva en Camacho Store!*\n\n"
             f"👤 *Cliente:* {cliente}\n"
-            f"📊 *Litros:* {litros}L\n"
+            f"📊 *Litros:* {litros}L"
+            + (" (" + " + ".join(f"{d['cantidad']}×{d['envase']}L" for d in detalle) + ")" if detalle else "")
+            + "\n"
             f"💰 *Total:* ${total:.2f} USD\n"
             f"📅 *Entrega:* {fecha}"
         )

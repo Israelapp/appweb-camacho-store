@@ -7,7 +7,7 @@ from models import Reservas
 from schemas import ReservaPublicaIn, ReservaUpdate, campos_enviados
 from services.auth import require_admin
 from services.crud import aplicar, json_body, obtener_o_404
-from services.precios import calcular_total
+from services.precios import calcular_total, cotizar
 
 from .whatssap import enviar_alerta_whatsapp
 
@@ -25,12 +25,17 @@ def listar_reservas():
 def crear_reserva():
     """Público. El estado siempre empieza en 'pendiente' y el total lo calcula el servidor."""
     datos = ReservaPublicaIn.model_validate(json_body())
+    if datos.items:
+        litros, total, detalle = cotizar(datos.items)
+    else:
+        litros, total, detalle = datos.litros, calcular_total(datos.litros), None
     reserva = Reservas(
         cliente=datos.cliente,
-        litros=datos.litros,
+        litros=litros,
         fecha=datos.fecha,
         estado="pendiente",
-        total=calcular_total(datos.litros),
+        total=total,
+        detalle=detalle,
     )
     db.session.add(reserva)
     db.session.commit()
@@ -39,7 +44,7 @@ def crear_reserva():
     threading.Thread(
         target=enviar_alerta_whatsapp,
         kwargs=dict(cliente=reserva.cliente, litros=reserva.litros,
-                    total=reserva.total, fecha=reserva.fecha.isoformat()),
+                    total=reserva.total, fecha=reserva.fecha.isoformat(), detalle=reserva.detalle),
         daemon=True,
     ).start()
 
@@ -53,7 +58,9 @@ def actualizar_reserva(reserva_id):
     cambios = campos_enviados(ReservaUpdate.model_validate(json_body()))
     aplicar(reserva, cambios)
     if "litros" in cambios:
+        # El admin fijó litros a mano: deja de valer el detalle por envases.
         reserva.total = calcular_total(reserva.litros)
+        reserva.detalle = None
     db.session.commit()
     return jsonify(reserva.to_dict())
 

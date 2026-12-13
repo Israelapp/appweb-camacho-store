@@ -142,3 +142,49 @@ def test_recargas_ordenadas_por_fecha(admin):
     admin.post("/api/recargas", json={"litros": 100, "fecha": "2026-12-10"})
     admin.post("/api/recargas", json={"litros": 200, "fecha": "2026-12-03"})  # registrada después, pero más antigua
     assert [r["fecha"] for r in admin.get("/api/recargas").get_json()] == ["2026-12-10", "2026-12-03"]
+
+
+# ---------- Envases ----------
+def test_precios_lista_envases(client):
+    envases = client.get("/api/precios").get_json()["envases"]
+    assert [e["litros"] for e in envases] == [5, 10, 15, 19]
+
+
+def test_reserva_con_envases_mezclados(client):
+    r = client.post("/api/reservas", json={
+        "cliente": "Ana", "fecha": MANANA,
+        "items": [{"envase": 19, "cantidad": 2}, {"envase": 5, "cantidad": 1}, {"envase": 19, "cantidad": 1}],
+    })
+    assert r.status_code == 201
+    d = r.get_json()
+    assert d["litros"] == 3 * 19 + 5
+    assert d["detalle"] == [
+        {"envase": 19, "cantidad": 3, "subtotal": 2.40},  # agrupa los 19 L repetidos
+        {"envase": 5, "cantidad": 1, "subtotal": 0.21},
+    ]
+    assert d["total"] == 2.61
+
+
+@pytest.mark.parametrize("payload", [
+    {"items": [{"envase": 7, "cantidad": 1}]},                       # tamaño que no existe
+    {"items": []},                                                   # vacío
+    {"items": [{"envase": 19, "cantidad": 1}], "litros": 19},        # ambos a la vez
+    {},                                                              # ninguno
+    {"items": [{"envase": 19, "cantidad": 0}]},                      # cantidad 0
+])
+def test_reserva_envases_invalida(client, payload):
+    r = client.post("/api/reservas", json={"cliente": "Ana", "fecha": MANANA, **payload})
+    assert r.status_code == 400
+
+
+def test_precios_envases_configurables(monkeypatch):
+    monkeypatch.setenv("PRECIOS_ENVASES", "19:1.00,5:0.30")
+    from config import _envases
+    assert _envases() == [{"litros": 5, "precio_usd": 0.30}, {"litros": 19, "precio_usd": 1.00}]
+
+
+def test_admin_edita_litros_borra_detalle(admin):
+    rid = admin.post("/api/reservas", json={"cliente": "Ana", "fecha": MANANA,
+                                            "items": [{"envase": 10, "cantidad": 1}]}).get_json()["id"]
+    d = admin.put(f"/api/reservas/{rid}", json={"litros": 19}).get_json()
+    assert d["detalle"] is None and d["total"] == 0.80

@@ -10,6 +10,7 @@ def obtener_precios():
     """Público: el frontend muestra el estimado con los mismos números que usa el servidor."""
     cfg = current_app.config
     return jsonify({
+        "envases": cfg["ENVASES"],
         "precio_botellon_usd": cfg["PRECIO_BOTELLON_USD"],
         "litros_por_botellon": cfg["LITROS_POR_BOTELLON"],
         "precio_por_litro_usd": precio_por_litro(),

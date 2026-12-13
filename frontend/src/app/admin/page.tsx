@@ -8,7 +8,7 @@ import { TanqueCard } from "@/src/components/admin/TanqueCard";
 import { Card, CardHeader, EmptyState, ErrorState, EstadoBadge, Skeleton, StatCard } from "@/src/components/ui";
 import { useApi } from "@/src/hooks/useApi";
 import { hoyLocal } from "@/src/lib/api";
-import { formatoFecha, formatoLitros, formatoUSD } from "@/src/lib/formato";
+import { formatoDetalle, formatoFecha, formatoLitros, formatoUSD } from "@/src/lib/formato";
 import type { Dashboard, Reserva } from "@/src/types";
 
 export default function ResumenPage() {
@@ -75,7 +75,9 @@ export default function ResumenPage() {
                 </span>
                 <div className="min-w-0 flex-1">
                   <p className="truncate text-sm font-semibold">{r.cliente}</p>
-                  <p className="text-xs text-slate-500">{formatoFecha(r.fecha)} · {formatoLitros(r.litros)}</p>
+                  <p className="truncate text-xs text-slate-500">
+                    {formatoFecha(r.fecha)} · {formatoDetalle(r.detalle) || formatoLitros(r.litros)}
+                  </p>
                 </div>
                 <span className="hidden text-sm font-semibold tabular-nums sm:block">{formatoUSD(r.total)}</span>
                 <EstadoBadge estado={r.estado} />

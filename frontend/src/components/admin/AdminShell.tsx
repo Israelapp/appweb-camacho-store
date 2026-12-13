@@ -8,6 +8,7 @@ import {
 } from "lucide-react";
 import { api } from "@/src/lib/api";
 import { cn } from "@/src/lib/cn";
+import { formatoDetalle } from "@/src/lib/formato";
 import { useApi } from "@/src/hooks/useApi";
 import { useToast } from "@/src/components/ui";
 import type { Reserva } from "@/src/types";
@@ -30,7 +31,7 @@ function useAvisoReservasNuevas() {
     if (!data) return;
     if (vistos.current) {
       for (const r of data) {
-        if (!vistos.current.has(r.id)) toast(`Nueva reserva: ${r.cliente} · ${r.litros} L`);
+        if (!vistos.current.has(r.id)) toast(`Nueva reserva: ${r.cliente} · ${formatoDetalle(r.detalle) || `${r.litros} L`}`);
       }
     }
     vistos.current = new Set(data.map((r) => r.id));

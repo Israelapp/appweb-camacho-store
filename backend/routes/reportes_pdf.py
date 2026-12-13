@@ -40,6 +40,7 @@ def _tabla(encabezados, filas, anchos, alinear_derecha=()):
         ("TEXTCOLOR", (0, 0), (-1, 0), colors.white),
         ("FONTNAME", (0, 0), (-1, 0), "Helvetica-Bold"),
         ("FONTSIZE", (0, 0), (-1, -1), 8.5),
+        ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
         ("ROWBACKGROUNDS", (0, 1), (-1, -1), [colors.white, FONDO]),
         ("LINEBELOW", (0, 0), (-1, -1), 0.25, colors.HexColor("#e2e8f0")),
         ("TOPPADDING", (0, 0), (-1, -1), 5),
@@ -49,6 +50,14 @@ def _tabla(encabezados, filas, anchos, alinear_derecha=()):
         estilo.append(("ALIGN", (col, 0), (col, -1), "RIGHT"))
     t.setStyle(TableStyle(estilo))
     return t
+
+
+def _cliente_con_detalle(reserva):
+    """Nombre del cliente y, debajo, los envases: 'Ana\n2 × 19 L + 1 × 5 L'."""
+    if not reserva.detalle:
+        return reserva.cliente[:40]
+    envases = " + ".join(f"{d['cantidad']} × {d['envase']} L" for d in reserva.detalle)
+    return f"{reserva.cliente[:40]}\n{envases[:45]}"
 
 
 @reportes_pdf_bp.get("/api/reportes/pdf")
@@ -102,7 +111,7 @@ def reporte_pdf():
     contenido.append(Paragraph(f"Reservas ({len(d['reservas'])})", h2))
     contenido.append(_tabla(
         ["#", "Fecha", "Cliente", "Litros", "Total", "Estado"],
-        [[r.id, r.fecha.strftime("%d/%m/%Y") if r.fecha else "—", r.cliente[:40],
+        [[r.id, r.fecha.strftime("%d/%m/%Y") if r.fecha else "—", _cliente_con_detalle(r),
           f"{r.litros:,}", f"${(r.total or 0):,.2f}", r.estado.capitalize()] for r in d["reservas"]],
         [12 * mm, 24 * mm, 66 * mm, 22 * mm, 24 * mm, 28 * mm], alinear_derecha=(3, 4),
     ))

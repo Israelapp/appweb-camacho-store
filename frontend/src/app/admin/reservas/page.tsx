@@ -10,7 +10,7 @@ import {
 import { useApi } from "@/src/hooks/useApi";
 import { api, mensajeDeError } from "@/src/lib/api";
 import { cn } from "@/src/lib/cn";
-import { formatoFecha, formatoLitros, formatoUSD } from "@/src/lib/formato";
+import { formatoDetalle, formatoFecha, formatoLitros, formatoUSD } from "@/src/lib/formato";
 import { ESTADOS_RESERVA, type EstadoReserva, type Reserva } from "@/src/types";
 
 export default function ReservasPage() {
@@ -93,7 +93,10 @@ export default function ReservasPage() {
                     <Td className="text-slate-400 tabular-nums">{r.id}</Td>
                     <Td className="font-semibold text-slate-900">{r.cliente}</Td>
                     <Td className="text-slate-600">{formatoFecha(r.fecha)}</Td>
-                    <Td className="text-right tabular-nums">{formatoLitros(r.litros)}</Td>
+                    <Td className="text-right tabular-nums">
+                      {formatoLitros(r.litros)}
+                      {r.detalle && <span className="block text-[11px] text-slate-400">{formatoDetalle(r.detalle)}</span>}
+                    </Td>
                     <Td className="text-right font-semibold tabular-nums">{formatoUSD(r.total)}</Td>
                     <Td>
                       <div className="relative inline-flex items-center">

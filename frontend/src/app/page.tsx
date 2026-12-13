@@ -53,7 +53,10 @@ export default function HomePage() {
           </h1>
           <p className="mt-4 max-w-lg text-base text-brand-100 sm:text-lg">
             Reserva tus botellones en segundos y reporta tu pago sin salir de casa.
-            {precios && <> Botellón de {precios.litros_por_botellon} L a solo <strong className="text-white">{formatoUSD(precios.precio_botellon_usd)}</strong>.</>}
+            {precios?.envases.length ? (
+              <> Envases de {precios.envases.map((e) => e.litros).join(", ").replace(/, (\d+)$/, " y $1")} L desde{" "}
+                <strong className="text-white">{formatoUSD(Math.min(...precios.envases.map((e) => e.precio_usd)))}</strong>.</>
+            ) : null}
           </p>
         </div>
       </header>

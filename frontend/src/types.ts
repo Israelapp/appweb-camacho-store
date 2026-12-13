@@ -3,11 +3,18 @@
 export type EstadoReserva = "pendiente" | "entregado" | "cancelado";
 export const ESTADOS_RESERVA: EstadoReserva[] = ["pendiente", "entregado", "cancelado"];
 
+export interface DetalleEnvase {
+  envase: number;   // litros del envase
+  cantidad: number;
+  subtotal: number;
+}
+
 export interface Reserva {
   id: number;
   cliente: string;
   litros: number;
   total: number | null;
+  detalle: DetalleEnvase[] | null;
   estado: EstadoReserva;
   fecha: string | null;
 }
@@ -87,7 +94,13 @@ export interface Dashboard {
   tanque: Tanque;
 }
 
+export interface Envase {
+  litros: number;
+  precio_usd: number;
+}
+
 export interface Precios {
+  envases: Envase[];
   precio_botellon_usd: number;
   litros_por_botellon: number;
   precio_por_litro_usd: number;

@@ -12,7 +12,7 @@ detalle de cada campo inválido.
 from datetime import date, datetime, timedelta, timezone
 from typing import Annotated, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, StringConstraints, field_validator
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints, field_validator, model_validator
 
 # Venezuela usa UTC-4 todo el año (sin horario de verano).
 ZONA_NEGOCIO = timezone(timedelta(hours=-4))
@@ -36,11 +36,29 @@ class _Base(BaseModel):
 
 
 # ---------- Reservas ----------
+class ItemReserva(_Base):
+    envase: int = Field(gt=0, description="Tamaño del envase en litros (5, 10, 15, 19...)")
+    cantidad: int = Field(gt=0, le=50)
+
+
 class ReservaPublicaIn(_Base):
-    """Reserva creada por un cliente desde la página pública."""
+    """Reserva creada por un cliente desde la página pública.
+
+    Lo normal es enviar `items` (envases y cantidades). `litros` sueltos se
+    aceptan por compatibilidad y se cobran al precio por litro.
+    """
     cliente: Texto80
-    litros: int = Field(gt=0, le=MAX_LITROS_RESERVA)
+    items: list[ItemReserva] | None = Field(default=None, min_length=1, max_length=10)
+    litros: int | None = Field(default=None, gt=0, le=MAX_LITROS_RESERVA)
     fecha: date
+
+    @model_validator(mode="after")
+    def items_o_litros(self):
+        if (self.items is None) == (self.litros is None):
+            raise ValueError("Indica los envases a recargar ('items') o los litros, pero no ambos")
+        if self.items and sum(i.envase * i.cantidad for i in self.items) > MAX_LITROS_RESERVA:
+            raise ValueError(f"El máximo por reserva es de {MAX_LITROS_RESERVA} litros")
+        return self
 
     @field_validator("fecha")
     @classmethod

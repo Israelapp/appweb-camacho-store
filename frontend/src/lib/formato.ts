@@ -9,6 +9,11 @@ export const formatoDecimal = (n: number) => decimal.format(n);
 export const formatoNumero = (n: number | null | undefined) => num.format(n ?? 0);
 export const formatoLitros = (n: number | null | undefined) => `${num.format(n ?? 0)} L`;
 
+/** [{envase: 19, cantidad: 2}, {envase: 5, cantidad: 1}] -> "2 × 19 L + 1 × 5 L" */
+export function formatoDetalle(detalle: { envase: number; cantidad: number }[] | null | undefined) {
+  return detalle?.length ? detalle.map((d) => `${d.cantidad} × ${d.envase} L`).join(" + ") : "";
+}
+
 /** "2026-12-13" -> "13 dic 2026" sin desfase de zona horaria. */
 export function formatoFecha(iso: string | null | undefined, opciones?: Intl.DateTimeFormatOptions) {
   if (!iso) return "—";
